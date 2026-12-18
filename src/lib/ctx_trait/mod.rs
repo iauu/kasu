@@ -1,5 +1,6 @@
 pub mod sendable;
 
+use std::marker::PhantomData;
 use slack_morphism::{SlackChannelId, SlackTs, SlackUserId};
 pub use sendable::{Sendable, ThreadSendable};
 
@@ -90,3 +91,28 @@ to_impl!(ToChannelId, get_channel_id, channel_id, SlackChannelId);
 to_impl!(ToThreadTs, get_thread_ts, thread_ts, SlackTs);
 to_impl!(ToMessageTs, get_ts, message_ts, SlackTs);
 to_impl!(ToUserId, get_user_id, user_id, SlackUserId);
+//
+// pub trait IntoSpecial<T>: Into<T> {}
+// impl<X: Into<T>, T> IntoSpecial<T> for X {}
+//
+// pub trait FromSpecial<T>: From<T> {}
+// impl<X: From<T>, T> FromSpecial<T> for X {}
+//
+// pub enum Priority<X, Y, M> where X: IntoSpecial<M>, Y: IntoSpecial<M>, M: FromSpecial<X> + FromSpecial<Y> {
+//     X(X),
+//     Y(Y),
+//     #[doc(hidden)]
+//     _P(PhantomData<M>)
+// }
+//
+// impl<X, Y, M: FromSpecial<X> + FromSpecial<Y>> From<Priority<X, Y, M>> for M
+// where X: IntoSpecial<M>, Y: IntoSpecial<M> {
+//     fn from(value: Priority<X, Y, M>) -> Self {
+//         match value {
+//             Priority::X(x) => x.into(),
+//             Priority::Y(y) => y.into(),
+//             Priority::_P(_) => unreachable!()
+//         }
+//     }
+// }
+//

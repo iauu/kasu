@@ -7,12 +7,10 @@ pub use crate::lib::api::common::*;
 
 use reqwest::Client;
 use reqwest::header::HeaderMap;
-use slack_morphism::blocks::SlackBlock;
-use slack_morphism::{SlackBasicUserInfo, SlackChannelId, SlackChannelInfo, SlackTeamId, SlackTs, SlackUserId, SlackUserProfile};
-use slack_morphism::api::{SlackApiConversationsInfoResponse, SlackApiConversationsMembersResponse};
-use url::Host;
+use slack_morphism::{SlackChannelId, SlackChannelInfo, SlackTeamId, SlackTs, SlackUser, SlackUserId};
+use slack_morphism::api::{SlackApiChatPostMessageResponse, SlackApiConversationsCreateResponse, SlackApiConversationsInfoResponse, SlackApiConversationsMembersResponse, SlackApiUsersInfoResponse};
 use crate::lib::api::error::Error;
-use crate::lib::api::model::{ChannelPreferenceGet, ConversationsCreateResponse, ListAssignmentsResponse, OkResp, PostMessageResponse, Preference, PreparePhotoResponse, SlackChannelPreference};
+use crate::lib::api::model::{ChannelPreferenceGet, ListAssignmentsResponse, OkResp, Preference, PreparePhotoResponse, SlackChannelPreference, UserInfoResponse};
 
 #[derive(Clone, Debug)]
 pub struct APIClient {
@@ -95,7 +93,7 @@ impl APIClient {
         };
         let req = self.reqwest_client.post(&format!("https://{}/api/chat.postMessage", self.host)).multipart(form);
 
-        let model = parse_req!(req, PostMessageResponse);
+        let model = parse_req!(req, SlackApiChatPostMessageResponse);
 
         Ok(model.ts)
     }
@@ -147,7 +145,16 @@ impl APIClient {
             .text("is_private", is_private.to_string());
         let req = self.reqwest_client.post(&format!("https://{}/api/conversations.create", self.host)).multipart(form);
 
-        Ok(parse_req!(req, ConversationsCreateResponse).channel)
+        Ok(parse_req!(req, SlackApiConversationsCreateResponse).channel)
+    }
+
+    pub async fn get_user_info(&self, user: SlackUserId) -> Result<SlackUser, Error> {
+        let form = self.get_base_form(TokenKind::Xoxc)
+            .text("user", user.0);
+
+        let req = self.reqwest_client.post(&format!("https://{}/api/users.info", self.host)).multipart(form);
+
+        Ok(parse_req!(req, SlackApiUsersInfoResponse).user)
     }
 
     pub async fn change_channel_manager(&self, channels: Vec<SlackChannelId>, users: Vec<SlackUserId>, action: RoleAction) -> Result<(), Error> {
@@ -212,7 +219,8 @@ impl APIClient {
 
     pub async fn get_channel_info(&self, channel: SlackChannelId) -> Result<SlackChannelInfo, Error> {
         let form = self.get_base_form(TokenKind::Xoxc)
-            .text("channel", channel.0);
+            .text("channel", channel.0)
+            .text("include_num_members", "true");;
 
         let req = self.reqwest_client.post(&format!("https://{}/api/conversations.info", self.host)).multipart(form);
 

@@ -1,6 +1,6 @@
 use std::fmt::Display;
 use serde::{Deserialize, Serialize};
-use slack_morphism::{SlackChannelId, SlackChannelInfo, SlackTs, SlackUserId};
+use slack_morphism::{SlackChannelId, SlackChannelInfo, SlackTeamId, SlackTs, SlackUserId, SlackUserProfile};
 use slack_morphism::blocks::SlackBlock;
 use crate::lib::api::error::Error;
 
@@ -73,6 +73,11 @@ impl OkResp {
 #[derive(Deserialize, Debug, Clone)]
 pub struct ConversationsCreateResponse {
     pub channel: SlackChannelInfo
+}
+
+#[derive(Deserialize, Debug, Clone)]
+pub struct UserInfoResponse {
+    pub user: SlackUserProfile
 }
 
 #[derive(Deserialize, Debug, Clone)]
