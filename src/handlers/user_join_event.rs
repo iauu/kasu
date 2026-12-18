@@ -1,5 +1,5 @@
 use slack_morphism::{SlackChannelId, SlackUserId};
-use sqlx::Row;
+use sqlx::{Error, Row};
 use tracing::instrument;
 use crate::lib::api::{ChannelRestriction, MessageData, SendRestriction};
 use crate::lib::client::PartialClient;
@@ -25,25 +25,53 @@ pub(crate) async fn channel_join(
         return;
     }
 
-    let has_enrolled_task = sqlx::query("SELECT COUNT(*) FROM channel_managed WHERE channel_id = ?")
+    let has_enrolled_task = sqlx::query("SELECT config FROM channel_managed WHERE channel_id = ?")
         .bind(channel.channel_id.0.clone())
         .fetch_one(&pool);
     let client = partial_client.read().await;
     let channel_managers_task = client.api_client.get_channel_manager(channel.channel_id.clone());
+    let user_info_task = client.api_client.get_user_info(user.user_id.clone());
+    let channel_info_task = client.api_client.get_channel_info(channel.channel_id.clone());
     let accepted_task = sqlx::query(
         "SELECT user_id FROM accepted WHERE channel_id = $1"
     )
         .bind(channel.channel_id.0.clone())
         .fetch_all(&pool);
 
-    let (has_enrolled, channel_managers, accepted) = tokio::join!(has_enrolled_task, channel_managers_task, accepted_task);
+    let (has_enrolled, channel_managers, accepted, user_info, channel_info) = tokio::join!(has_enrolled_task, channel_managers_task, accepted_task, user_info_task, channel_info_task);
     drop(client);
-    let has_enrolled = has_enrolled.unwrap();
-    let accepted = accepted.unwrap();
+    let config_row = match has_enrolled {
+        Ok(row) => row,
+        Err(Error::RowNotFound) => {
+            // No enrrollment
+            return;
+        }
+        Err(e) => {
+            tracing::error!("Failed to get enrollment information: {}", e);
+            return;
+        }
+    };
 
-    let enrolled: u32 = has_enrolled.get(0);
-    if enrolled == 0 {
+    let config: u32 = config_row.get(0);
+    let accepted = accepted.unwrap();
+    let channel_info = channel_info.unwrap();
+    let user_info = user_info.unwrap();
+
+    if config == 0 {
         return;
+    }
+
+    let mut join_flag = (config & 0x11) as u8;
+    let mut post_flag = ((config >> 2) & 0x11) as u8;
+    let extend_flag = ((config >> 1) & 0x1) as u8;
+
+
+    if post_flag < join_flag {
+        post_flag = join_flag;
+    }
+
+    if join_flag > 1 && !channel_info.flags.is_private.unwrap_or(true) {
+        join_flag = 1;
     }
 
     let core_info_str = match &event.inviter {
@@ -55,7 +83,8 @@ pub(crate) async fn channel_join(
         }
     };
 
-    let mut allowed = false;
+    let mut join_allowed = false;
+    let mut post_allowed = false;
 
     let accepted: Vec<String> = accepted
         .into_iter()
@@ -63,7 +92,8 @@ pub(crate) async fn channel_join(
         .collect();
 
     if accepted.contains(&user.user_id.0) {
-        allowed = true;
+        join_allowed = true;
+        post_allowed = true;
     } else {
         let channel_managers = match channel_managers {
             Ok(x) => x,
@@ -74,16 +104,31 @@ pub(crate) async fn channel_join(
             }
         };
 
-        if let Some(inviter) = &event.inviter && channel_managers.contains(&inviter) {
+        join_allowed = match join_flag {
+            0 => true,
+            1 => user_info.flags.is_bot.unwrap_or(true),
+            2 => (&event.inviter).as_ref().map(|x| accepted.contains(&x.0)).unwrap_or(false),
+            3 => (&event.inviter).as_ref().map(|x| channel_managers.contains(x)).unwrap_or(false),
+            _ => unreachable!()
+        };
+
+        post_allowed = match post_flag {
+            0 => true,
+            1 => user_info.flags.is_bot.unwrap_or(true),
+            2 => (&event.inviter).as_ref().map(|x| accepted.contains(&x.0)).unwrap_or(false),
+            3 => (&event.inviter).as_ref().map(|x| channel_managers.contains(x)).unwrap_or(false),
+            _ => unreachable!()
+        };
+
+        if post_allowed {
             let _ = sqlx::query("INSERT INTO accepted (channel_id, user_id) VALUES (?, ?) ON CONFLICT DO NOTHING ")
                 .bind(channel.channel_id.0.clone())
                 .bind(user.user_id.0.clone())
                 .execute(&pool).await.unwrap();
-            allowed = true;
         }
     }
 
-    if allowed {
+    if post_allowed {
         let client = partial_client.read().await;
         let accepted_task = sqlx::query(
             "SELECT user_id FROM accepted WHERE channel_id = $1"
@@ -107,11 +152,12 @@ pub(crate) async fn channel_join(
             .collect();
 
         let _ = partial_client.read().await.api_client.update_channel_permission(channel.channel_id.clone(), ChannelRestriction {
-            restriction: SendRestriction::CertainUser {user: intersection, allow_thread: false},
+            restriction: SendRestriction::CertainUser { user: intersection, allow_thread: false },
             allow_channel_ping: true,
             allow_here_ping: true,
         }).await;
-
+    }
+    if join_allowed {
         let _ = channel.reply(MessageData::Raw(format!("Hi {core_info_str}, welcome to stay here!"))).await;
     } else {
         let _ = partial_client.read().await.api_client.remove_user(channel.channel_id.clone(), user.user_id).await;
