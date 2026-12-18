@@ -7,10 +7,10 @@ pub use crate::lib::api::common::*;
 
 use reqwest::Client;
 use reqwest::header::HeaderMap;
-use slack_morphism::{SlackChannelId, SlackChannelInfo, SlackTeamId, SlackTs, SlackUser, SlackUserId};
+use slack_morphism::{SlackAppId, SlackAppManifest, SlackBotInfo, SlackChannelId, SlackChannelInfo, SlackTeamId, SlackTs, SlackUser, SlackUserId};
 use slack_morphism::api::{SlackApiChatPostMessageResponse, SlackApiConversationsCreateResponse, SlackApiConversationsInfoResponse, SlackApiConversationsMembersResponse, SlackApiUsersInfoResponse};
 use crate::lib::api::error::Error;
-use crate::lib::api::model::{ChannelPreferenceGet, ListAssignmentsResponse, OkResp, Preference, PreparePhotoResponse, SlackChannelPreference, UserInfoResponse};
+use crate::lib::api::model::{ChannelPreferenceGet, ListAssignmentsResponse, OkResp, Preference, PreparePhotoResponse, SlackApiAppsProfileGetResponse, SlackAppProfile, SlackChannelPreference, UserInfoResponse};
 
 #[derive(Clone, Debug)]
 pub struct APIClient {
@@ -254,5 +254,15 @@ impl APIClient {
         }
 
         Ok(member_list)
+    }
+
+    pub async fn get_app_profile(&self, app_id: SlackAppId) -> Result<SlackAppProfile, Error>{
+        let form = self.get_base_form(TokenKind::Xoxc)
+            .text("app", app_id.0)
+            .text("bot_home_team", self.team_id.0.clone());
+
+        let req = self.reqwest_client.post(&format!("https://{}/api/apps.profile.get", self.host)).multipart(form);
+        
+        Ok(parse_req!(req, SlackApiAppsProfileGetResponse).app_profile)
     }
 }

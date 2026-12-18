@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
 use slack_morphism::{SlackAppId, SlackBotId, SlackChannelId, SlackChannelType, SlackClientMessageId, SlackEnterpriseId, SlackTeamId, SlackTs, SlackUserId};
 use crate::{impl_metadata_empty, impl_metadata_propagate};
+use crate::lib::api::model::SlashCommand;
 use crate::lib::event::{Event, FromEvent};
 use crate::lib::blocks::SlackBlock;
 use crate::lib::ctx_trait::{Metadata, ToMetadata};
@@ -139,17 +140,19 @@ pub enum WebsocketEmojiChangedEvent {
     }
 }
 
-#[derive(Clone, Debug, Deserialize)]
-pub struct CommandUpdateEntry {
-    pub usage: String,
-    #[serde(rename = "desc")]
-    pub description: String,
-    pub name: String,
-    #[serde(rename = "type", default)]
-    _internal_type: Option<String>, // "app"
-    #[serde(rename = "app")]
-    pub app_id: SlackAppId
-}
+// #[derive(Clone, Debug, Deserialize)]
+// pub struct CommandUpdateEntry {
+//     pub usage: String,
+//     #[serde(rename = "desc")]
+//     pub description: String,
+//     pub name: String,
+//     #[serde(rename = "type", default)]
+//     _internal_type: Option<String>, // "app"
+//     #[serde(rename = "app")]
+//     pub app_id: SlackAppId
+// }
+
+pub type CommandUpdateEntry = SlashCommand;
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct CommandRemoveEntry {

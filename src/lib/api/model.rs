@@ -1,7 +1,9 @@
+use std::collections::HashMap;
 use std::fmt::Display;
 use serde::{Deserialize, Serialize};
-use slack_morphism::{SlackChannelId, SlackChannelInfo, SlackTeamId, SlackTs, SlackUserId, SlackUserProfile};
+use slack_morphism::{SlackAppId, SlackChannelId, SlackChannelInfo, SlackIcon, SlackTeamId, SlackTs, SlackUserId, SlackUserProfile};
 use slack_morphism::blocks::SlackBlock;
+use sqlx::types::Json;
 use crate::lib::api::error::Error;
 
 #[derive(Deserialize, Debug, Clone)]
@@ -111,4 +113,79 @@ impl Display for SlackChannelPreference {
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct ChannelPreferenceGet {
     pub pref_value: serde_json::Value
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct SlashCommand {
+    pub usage: String,
+    #[serde(rename = "desc")]
+    pub description: String,
+    pub name: String,
+    #[serde(rename = "type", default)]
+    _internal_type: Option<String>, // "app"
+    #[serde(rename = "app")]
+    pub app_id: SlackAppId
+}
+
+#[derive(Deserialize, Debug, Clone)]
+pub struct BotUserMetadata {
+    pub id: SlackUserId,
+    pub username: String,
+    pub membership_count: Option<u64>
+}
+
+#[derive(Deserialize, Debug, Clone)]
+pub struct SlackAppProfile {
+    pub id: SlackAppId,
+    pub name: String,
+    pub developer_name: Option<String>,
+    pub desc: Option<String>,
+    pub commands: Option<HashMap<String, SlashCommand>>,
+    #[serde(flatten)]
+    pub flags: SlackAppFlags,
+    pub app_user_id: Option<String>, // ???
+    pub long_desc: Option<String>,
+    pub long_desc_formatted: Option<String>,
+    pub url: Option<String>,
+    pub support_url: Option<String>,
+    pub config_url: Option<String>,
+    pub youtube_url: Option<String>,
+    pub app_card_color: Option<String>,
+    pub installation_summary: Option<String>,
+    pub team_id: SlackTeamId,
+    pub owner_ids: Option<Vec<SlackUserId>>,
+    pub org_status: Option<String>,
+    // security_compliance: {}
+    pub enterprise_id: Option<String>,
+    pub date_installed: Option<u64>,
+    // categories: {}
+    #[serde(flatten)]
+    pub icon: Option<SlackIcon>,
+    pub bot_user: Option<BotUserMetadata>,
+    // auth: {...}
+    // app_home_metadata: {...}
+}
+#[derive(Serialize, Deserialize, Debug, Clone)]
+pub struct SlackAppFlags {
+    pub is_xoxa_app: Option<bool>,
+    pub is_directory_published: Option<bool>,
+    pub is_directory_approved: Option<bool>,
+    pub is_distributed: Option<bool>,
+    pub is_slack_integration: Option<bool>,
+    pub user_can_manage: Option<bool>,
+    pub is_external: Option<bool>,
+    pub is_installed: Option<bool>,
+    pub is_workflow_app: Option<bool>,
+    pub is_certified: Option<bool>,
+    pub is_ai_app: Option<bool>,
+    pub is_agent_app: Option<bool>,
+    pub is_search_app: Option<bool>,
+    pub is_agent_response_mode_enabled: Option<bool>,
+    pub is_shown_as_agent: Option<bool>,
+    pub is_interactable: Option<bool>,
+}
+
+#[derive(Deserialize, Debug, Clone)]
+pub struct SlackApiAppsProfileGetResponse {
+    pub app_profile: SlackAppProfile
 }
