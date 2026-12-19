@@ -20,3 +20,12 @@ impl Parse for String {
         Ok((remainder, result.to_string()))
     }
 }
+
+#[derive(Debug, Clone, Hash, PartialEq, Eq, Ord, PartialOrd)]
+pub struct CaptureRest(pub String);
+
+impl Parse for CaptureRest {
+    fn parse(arg: &str) -> IResult<&str, Self> {
+        Ok(("", Self(String::from(arg))))
+    }
+}

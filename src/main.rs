@@ -112,6 +112,7 @@ async fn main() {
     spawn_handler(&client.read().await.event_dispatcher, channel_join);
     spawn_handler(&client.read().await.event_dispatcher, handlers::slash_cmd_event::slash_cmd_change);
     spawn_handler(&client.read().await.event_dispatcher, ("k!set", handlers::cmd_set::set_perm));
+    spawn_handler(&client.read().await.event_dispatcher, ("k!template", handlers::cmd_template::set_template));
 
     cfg_if! {
         if #[cfg(feature = "photo")] {

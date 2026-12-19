@@ -16,3 +16,5 @@ impl<X: Parse> Parse for Option<X> {
         })
     }
 }
+
+pub use string::CaptureRest;
