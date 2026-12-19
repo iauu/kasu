@@ -25,7 +25,21 @@ pub(crate) async fn set_perm(
     let channel = event.channel_id.get_channel_id().unwrap_or(messageable.channel_id.clone());
     
     let Ok(perm_v) =  event.arg.0.parse::<u8>() else {
-        return "An integer must be input as the argument".into()
+        return "An integer must be input as the argument
+Bit 0, 1 (join):
+0 - No restriction
+1 - Restriction (bot not allowed)
+2 - Restriction (invite by existing) - Note: this is not allows in public channel and will be set to 1 when it is public
+3 - Restriction (invite by channel manager) - Note: this is not allows in public channel and will be set to 1 when it is public
+Bit 2, 3(post):
+0 - No restriction
+1 - Restriction (bot not allowed)
+2 - Restriction (invite by existing)
+3 - Restriction (invite by channel manager)
+Bit 4(post ext):
+0 - Main channel restriction only
+1 - Include thread restriction
+".into()
     };
     if perm_v >= 32 {
         return "Input an integer between 0 to 31 (inclusive) as a permission value".into()

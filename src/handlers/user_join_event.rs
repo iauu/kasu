@@ -167,7 +167,7 @@ pub(crate) async fn channel_join(
             .collect();
 
         let _ = partial_client.read().await.api_client.update_channel_permission(channel.channel_id.clone(), ChannelRestriction {
-            restriction: SendRestriction::CertainUser { user: intersection, allow_thread: false },
+            restriction: SendRestriction::CertainUser { user: intersection, allow_thread: extend_flag == 0 },
             allow_channel_ping: true,
             allow_here_ping: true,
         }).await;
