@@ -25,7 +25,7 @@ pub(crate) async fn channel_join(
         return;
     }
 
-    let has_enrolled_task = sqlx::query("SELECT config FROM channel_managed WHERE channel_id = ?")
+    let has_enrolled_task = sqlx::query("SELECT config, template_allowed, template_disallowed_post, template_denied FROM channel_managed WHERE channel_id = ?")
         .bind(channel.channel_id.0.clone())
         .fetch_one(&pool);
     let client = partial_client.read().await;
@@ -53,6 +53,9 @@ pub(crate) async fn channel_join(
     };
 
     let config: u32 = config_row.get(0);
+    let template_allowed: String = config_row.get(1);
+    let template_disallowed_post: String = config_row.get(2);
+    let template_denied: String = config_row.get(3);
     let accepted = accepted.unwrap();
     let channel_info = channel_info.unwrap();
     let user_info = user_info.unwrap();

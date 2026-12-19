@@ -7,7 +7,7 @@ use crate::lib::callback_impl::reply_in_thread::ReplyInThread;
 use crate::lib::client::PartialClient;
 use crate::lib::cmd::event::CmdParsedEvent;
 use crate::lib::context::State;
-use crate::lib::ctx_item::{Messageable, PartialChannel, PartialUser};
+use crate::lib::ctx_item::{HasChannelManager, Messageable, PartialChannel, PartialUser};
 use crate::lib::ctx_trait::{ThreadSendable, ToChannelId};
 use crate::lib::ws::event::WebsocketMessageReceivedEvent;
 use crate::state::BotState;
@@ -18,7 +18,8 @@ pub(crate) async fn remove_user(
     messageable: Messageable,
     sender: Option<PartialUser>,
     State::State(state): State<BotState>,
-    partial_client: PartialClient
+    partial_client: PartialClient,
+    // _mgr: HasChannelManager // cuz other check as well
 ) -> Middleware<String, ReplyInThread, BotState> {
     let pool = state.read().await.db.clone();
     let channel = event.channel_id.get_channel_id().unwrap_or(messageable.channel_id.clone());

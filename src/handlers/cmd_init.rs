@@ -18,7 +18,7 @@ pub(crate) async fn init_channel(
     messageable: Messageable,
     user: Option<PartialUser>,
     State::State(state): State<BotState>,
-    partial_client: PartialClient
+    partial_client: PartialClient,
 ) -> Middleware<String, ReplyInThread, BotState> {
     let pool = state.read().await.db.clone();
     let channel = event.channel_id.get_channel_id().unwrap_or(messageable.channel_id.clone());

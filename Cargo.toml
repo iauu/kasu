@@ -27,6 +27,7 @@ cfg-if = "1.0.4" # lib:api
 nom = "8.0.0" # lib:cmd:parser
 sqlx = { version = "0.8", features = ["runtime-tokio", "sqlite"] }
 rand = "0.10.2"
+minijinja = { version = "3.1.0", features = ["fuel"] }
 
 [features]
 photo = ["reqwest/stream"]

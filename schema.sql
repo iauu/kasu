@@ -1,7 +1,10 @@
 CREATE TABLE IF NOT EXISTS channel_managed
 (
     channel_id TEXT PRIMARY KEY,
-    config INT NOT NULL DEFAULT 0
+    config INT NOT NULL DEFAULT 0,
+    template_allowed TEXT NULL DEFAULT 'Hi {core_info_str}, welcome to stay here!',
+    template_denied TEXT NULL DEFAULT  'Hi {core_info_str}, access have been blocked as this is a restricted channel.',
+    template_disallowed_post TEXT NULL DEFAULT 'Hi {core_info_str}, you have been allowed to view the channel but not post in the channel.'
 );
 
 /*

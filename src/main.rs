@@ -10,6 +10,7 @@ mod env;
 mod handlers;
 mod state;
 mod tasks;
+mod utils;
 
 use std::io;
 use std::str::FromStr;
