@@ -36,8 +36,8 @@ pub(crate) async fn set_template(
 
     let query = match event.arg.0.as_str() {
         "allowed" => sqlx::query("UPDATE main.channel_managed SET template_allowed = ? WHERE channel_id = ?"),
-        "view_only" => sqlx::query("UPDATE main.channel_managed SET channel_managed.template_disallowed_post = ? WHERE channel_id = ?"),
-        "denied" => sqlx::query("UPDATE main.channel_managed SET channel_managed.template_denied = ? WHERE channel_id = ?"),
+        "view_only" => sqlx::query("UPDATE main.channel_managed SET template_disallowed_post = ? WHERE channel_id = ?"),
+        "denied" => sqlx::query("UPDATE main.channel_managed SET template_denied = ? WHERE channel_id = ?"),
         other => {
             return format!("Expected one of \"allowed\", \"view_only\" or \"denied\" as first argument, found \"{}\".", other).into();
         }
