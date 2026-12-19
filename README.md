@@ -26,9 +26,53 @@ You would also need to create `assets/` folder and include `kasu_katie.png` and 
 
 ### What does this do
 
-Mostly right now, this lay down the framework for the communication and websocket to be extended.
+It can welcome you to the channel and also restrict who can access the channel (in additional to part where it scan for new slash command)
 
-What if do right now is it automatically reply in thread `Hello!` when you send `hi kasu` in a channel the bot is in
+Command list:
+
+`k!init` - Start the welcoming and restriction system (with default to permission: 31)
+
+`k!rm <user>` - Remove someone from the whitelist and kick them from channel
+
+`k!set <permission>` - Set the permission value for the limit (0 mean no restriction)
+
+Permission list:
+
+Bit 0, 1 (join):
+
+0 - No restriction
+
+1 - Restriction (bot not allowed)
+
+2 - Restriction (invite by existing)
+
+3 - Restriction (invite by channel manager)
+
+Bit 2, 3(post):
+
+0 - No restriction
+
+1 - Restriction (bot not allowed)
+
+2 - Restriction (invite by existing)
+
+3 - Restriction (invite by channel manager)
+
+Bit 4(post ext):
+
+0 - Main channel restriction only
+
+1 - Include thread restriction
+
+`k!template <allowed|view_only|denied> <template>` - Set template for the 3 kind of message
+
+The template allows any minijinja supported syntax with variable delimiter of `{` and `}` (so theoretically you can create more complex one)
+
+The basic can be: `Hi {core_info_str}, you got added here because I think you have been interested about the bot and also might be using it, have fun in {channel_mention}!`
+
+Variable include: `core_info_str`, `invited_mention`, `inviter_mention`, `channel_mention`, `invited_id`, `inviter_id`, `channel_id`
+
+`k!end` - Stop the bot from welcoming in the channel and delete all associated data from the database
 
 ### How to make new interaction
 
