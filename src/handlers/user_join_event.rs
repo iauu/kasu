@@ -62,10 +62,6 @@ pub(crate) async fn channel_join(
     let channel_info = channel_info.unwrap();
     let user_info = user_info.unwrap();
 
-    if config == 0 {
-        return;
-    }
-
     let mut join_flag = (config & 0x11) as u8;
     let mut post_flag = ((config >> 2) & 0x11) as u8;
     let extend_flag = ((config >> 1) & 0x1) as u8;
@@ -87,7 +83,7 @@ pub(crate) async fn channel_join(
             format!("<@{}> which is self-invited", event.user.0)
         }
     };
-    
+
     let mut mapping: HashMap<&'static str, String> = HashMap::new();
     mapping.insert("core_info_str", core_info_str.clone());
     mapping.insert("invited_mention", format!("<@{}>", event.user.0));
@@ -96,7 +92,7 @@ pub(crate) async fn channel_join(
     mapping.insert("invited_id", format!("{}", event.user.0));
     mapping.insert("inviter_id", format!("{}", event.inviter.clone().unwrap_or(event.user.clone()).0));
     mapping.insert("channel_id", format!("{}", event.channel.0));
-    
+
 
     let mut join_allowed = false;
     let mut post_allowed = false;
@@ -174,12 +170,12 @@ pub(crate) async fn channel_join(
     }
     if !join_allowed {
         let _ = partial_client.read().await.api_client.remove_user(channel.channel_id.clone(), user.user_id).await;
-    } 
+    }
     let template = match (join_allowed, post_allowed) {
         (false, _) => template_denied,
         (true, false) => template_disallowed_post,
         (true, true) => template_allowed
     };
-    
+
     let _ = channel.reply(MessageData::Raw(render_template(&template, mapping))).await;
 }
