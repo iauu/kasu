@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use slack_morphism::{SlackChannelId, SlackUserId};
 use sqlx::{Error, Row};
 use tracing::instrument;
@@ -9,6 +10,7 @@ use crate::lib::ctx_item::{Messageable, PartialChannel, PartialUser};
 use crate::lib::ctx_trait::Sendable;
 use crate::lib::ws::event::WebsocketChannelMemberJoinEvent;
 use crate::state::BotState;
+use crate::utils::render_template;
 
 #[instrument(level = "info", fields(module = module_path!()), target = "channel_join")]
 pub(crate) async fn channel_join(
@@ -85,6 +87,16 @@ pub(crate) async fn channel_join(
             format!("<@{}> which is self-invited", event.user.0)
         }
     };
+    
+    let mut mapping: HashMap<&'static str, String> = HashMap::new();
+    mapping.insert("core_info_str", core_info_str.clone());
+    mapping.insert("invited_mention", format!("<@{}>", event.user.0));
+    mapping.insert("inviter_mention", format!("<@{}>", event.inviter.clone().unwrap_or(event.user.clone()).0));
+    mapping.insert("channel_mention", format!("<#{}>", event.channel.0));
+    mapping.insert("invited_id", format!("{}", event.user.0));
+    mapping.insert("inviter_id", format!("{}", event.inviter.clone().unwrap_or(event.user.clone()).0));
+    mapping.insert("channel_id", format!("{}", event.channel.0));
+    
 
     let mut join_allowed = false;
     let mut post_allowed = false;
@@ -160,10 +172,14 @@ pub(crate) async fn channel_join(
             allow_here_ping: true,
         }).await;
     }
-    if join_allowed {
-        let _ = channel.reply(MessageData::Raw(format!("Hi {core_info_str}, welcome to stay here!"))).await;
-    } else {
+    if !join_allowed {
         let _ = partial_client.read().await.api_client.remove_user(channel.channel_id.clone(), user.user_id).await;
-        let _ = channel.reply(MessageData::Raw(format!("Hi {core_info_str}, access have been blocked as this is a restricted channel."))).await;
-    }
+    } 
+    let template = match (join_allowed, post_allowed) {
+        (false, _) => template_denied,
+        (true, false) => template_disallowed_post,
+        (true, true) => template_allowed
+    };
+    
+    let _ = channel.reply(MessageData::Raw(render_template(&template, mapping))).await;
 }

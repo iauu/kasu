@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use minijinja::syntax::SyntaxConfig;
 use minijinja::{context, Environment, Error};
 
-pub fn render_template(template: &str, mapping: HashMap<String, String>) -> String {
+pub fn render_template(template: &str, mapping: HashMap<&str, String>) -> String {
     if template.len() > 10_000 {
         panic!("template length limit exceeded");
     }
