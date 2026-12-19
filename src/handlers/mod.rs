@@ -8,6 +8,7 @@ pub(crate) mod cmd_rm;
 pub(crate) mod slash_cmd_event;
 pub(crate) mod cmd_set;
 pub(crate) mod cmd_template;
+pub(crate) mod cmd_end;
 
 /// Log the event and ignore failure. Error store in `e` and result store in `res`
 #[macro_export]

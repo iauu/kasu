@@ -9,6 +9,9 @@ use crate::lib::ws::event::{WebsocketMessageReceivedEvent, WebsocketReconnectUrl
 #[instrument(level = "info", skip(client), fields(module = module_path!()), target = "cmd_handler")]
 pub async fn cmd_handler<T: StateTrait>(event: WebsocketMessageReceivedEvent, client: Client<T>) {
     if let Some(text) = event.text {
+        if client.0.read().await.internal.read().await.user_id == event.user_id {
+            return;
+        }
         let command;
         let arg_raw;
         if let Some(index) = text.find(' ') {
