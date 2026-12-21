@@ -62,9 +62,9 @@ pub(crate) async fn channel_join(
     let channel_info = channel_info.unwrap();
     let user_info = user_info.unwrap();
 
-    let mut join_flag = (config & 0x11) as u8;
-    let mut post_flag = ((config >> 2) & 0x11) as u8;
-    let extend_flag = ((config >> 1) & 0x1) as u8;
+    let mut join_flag = (config & 0b11) as u8;
+    let mut post_flag = ((config >> 2) & 0b11) as u8;
+    let extend_flag = ((config >> 1) & 0b1) as u8;
 
 
     if post_flag < join_flag {
