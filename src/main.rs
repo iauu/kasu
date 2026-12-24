@@ -11,6 +11,7 @@ mod handlers;
 mod state;
 mod tasks;
 mod utils;
+mod error;
 
 use std::io;
 use std::str::FromStr;

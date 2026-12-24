@@ -27,6 +27,6 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked,id=reg-${
 FROM debian:sid-slim
 WORKDIR /app
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends ca-certificates
+    apt-get install -y --no-install-recommends ca-certificates ffmpeg
 COPY --from=builder /app/kasu /app/kasu
 CMD ["./kasu"]
