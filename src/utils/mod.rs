@@ -1,3 +1,7 @@
+
+#[cfg(feature = "audio_vis")]
+mod generate_pcm;
+
 use std::collections::HashMap;
 use minijinja::syntax::SyntaxConfig;
 use minijinja::{context, Environment, Error};

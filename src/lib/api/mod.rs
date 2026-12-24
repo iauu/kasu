@@ -3,12 +3,16 @@ pub mod model;
 pub mod common;
 
 use std::path::Path;
+use std::time::Duration;
 pub use crate::lib::api::common::*;
 
 use reqwest::Client;
-use reqwest::header::HeaderMap;
+use reqwest::header::{HeaderMap, HeaderValue};
 use slack_morphism::{SlackAppId, SlackAppManifest, SlackBotInfo, SlackChannelId, SlackChannelInfo, SlackTeamId, SlackTs, SlackUser, SlackUserId};
 use slack_morphism::api::{SlackApiChatPostMessageResponse, SlackApiConversationsCreateResponse, SlackApiConversationsInfoResponse, SlackApiConversationsMembersResponse, SlackApiUsersInfoResponse};
+use tokio_tungstenite::tungstenite::http;
+use tokio_tungstenite::tungstenite::http::request;
+use url::Url;
 use crate::lib::api::error::Error;
 use crate::lib::api::model::{ChannelPreferenceGet, ListAssignmentsResponse, OkResp, Preference, PreparePhotoResponse, SlackApiAppsProfileGetResponse, SlackAppProfile, SlackChannelPreference, UserInfoResponse};
 
@@ -262,7 +266,30 @@ impl APIClient {
             .text("bot_home_team", self.team_id.0.clone());
 
         let req = self.reqwest_client.post(&format!("https://{}/api/apps.profile.get", self.host)).multipart(form);
-        
+
         Ok(parse_req!(req, SlackApiAppsProfileGetResponse).app_profile)
+    }
+
+    pub async fn slack_file_download(&self, url: String) -> Result<impl futures_core::Stream<Item = Result<bytes::Bytes, reqwest::Error>>, Error> {
+        let parsed = Url::parse(&url)?;
+        if let Some(domain) = parsed.domain() {
+            if domain != "files.slack.com" {
+                return Err(Error::DisallowedDownloadHost(url))
+            }
+        } else {
+            return Err(Error::DisallowedDownloadHost(url))
+        }
+        if parsed.scheme() != "https" {
+            return Err(Error::DisallowedDownloadHost(url))
+        }
+
+        let mut headers =
+            HeaderMap::new();
+
+        headers.insert("Cookie", HeaderValue::from_str(&format!("d={}", self.xoxd)).unwrap());
+
+        let resp = self.reqwest_client.get(parsed.as_str()).timeout(Duration::from_secs(15)).headers(headers).send().await?.error_for_status()?;
+
+        Ok(resp.bytes_stream())
     }
 }

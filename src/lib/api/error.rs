@@ -9,5 +9,9 @@ pub enum Error {
     #[error("Response ok attribute is false")]
     RespNotOk,
     #[error("File access error")]
-    FileAccessError(#[from] std::io::Error)
+    FileAccessError(#[from] std::io::Error),
+    #[error("URL parse error")]
+    UrlParseError(#[from] url::ParseError),
+    #[error("Disallowed download host")]
+    DisallowedDownloadHost(String),
 }
