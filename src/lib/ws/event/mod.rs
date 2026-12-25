@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
-use slack_morphism::{SlackAppId, SlackBotId, SlackChannelId, SlackChannelType, SlackClientMessageId, SlackEnterpriseId, SlackTeamId, SlackTs, SlackUserId};
+use slack_morphism::{SlackAppId, SlackBotId, SlackChannelId, SlackChannelType, SlackClientMessageId, SlackEnterpriseId, SlackFile, SlackTeamId, SlackTs, SlackUserId};
 use crate::{impl_metadata_empty, impl_metadata_propagate};
 use crate::lib::api::model::SlashCommand;
 use crate::lib::event::{Event, FromEvent};
@@ -117,7 +117,8 @@ pub struct WebsocketMessageReceivedEvent {
     pub ts: SlackTs,
     pub thread_ts: Option<SlackTs>,
     #[serde(default)]
-    pub is_ephemeral: bool
+    pub is_ephemeral: bool,
+    pub files: Option<Vec<SlackFile>>
 }
 
 #[derive(Clone, Debug, Deserialize)]

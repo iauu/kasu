@@ -65,7 +65,8 @@ where T: CmdParse<Args> {
             channel_id: event.channel_id,
             thread_ts: event.thread_ts,
             message_ts: event.message_ts,
-            arg
+            arg,
+            raw_event: event.raw_event,
         })
     }
 }
@@ -93,7 +94,8 @@ where T: CmdTransformParse<Args> {
             channel_id: event.channel_id,
             thread_ts: event.thread_ts,
             message_ts: event.message_ts,
-            arg
+            arg,
+            raw_event: event.raw_event,
         })
     }
 }

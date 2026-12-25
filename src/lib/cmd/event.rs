@@ -3,6 +3,7 @@ use slack_morphism::{SlackChannelId, SlackTs, SlackUserId};
 use crate::lib::cmd::parse::CmdParse;
 use crate::lib::ctx_trait::{Metadata, ToMetadata};
 use crate::lib::event::{Event, FromEvent, TransformFromEvent};
+use crate::lib::ws::event::WebsocketMessageReceivedEvent;
 
 #[derive(Clone, Debug)]
 pub struct CmdEvent {
@@ -11,7 +12,8 @@ pub struct CmdEvent {
     pub user_id: SlackUserId,
     pub channel_id: SlackChannelId,
     pub thread_ts: Option<SlackTs>,
-    pub message_ts: SlackTs
+    pub message_ts: SlackTs,
+    pub raw_event: WebsocketMessageReceivedEvent
 }
 
 impl ToMetadata for CmdEvent {
@@ -33,7 +35,8 @@ pub struct CmdParsedEvent<Args> {
     pub channel_id: SlackChannelId,
     pub thread_ts: Option<SlackTs>,
     pub message_ts: SlackTs,
-    pub arg: Args
+    pub arg: Args,
+    pub raw_event: WebsocketMessageReceivedEvent
 }
 
 impl<Args> ToMetadata for CmdParsedEvent<Args> {
