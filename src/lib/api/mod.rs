@@ -8,13 +8,16 @@ pub use crate::lib::api::common::*;
 
 use reqwest::Client;
 use reqwest::header::{HeaderMap, HeaderValue};
-use slack_morphism::{SlackAppId, SlackAppManifest, SlackBotInfo, SlackChannelId, SlackChannelInfo, SlackTeamId, SlackTs, SlackUser, SlackUserId};
+use reqwest::multipart::Form;
+use serde_json::json;
+use slack_morphism::{SlackAppId, SlackAppManifest, SlackBotInfo, SlackChannelId, SlackChannelInfo, SlackFileId, SlackFileUploadUrl, SlackTeamId, SlackTs, SlackUser, SlackUserId};
 use slack_morphism::api::{SlackApiChatPostMessageResponse, SlackApiConversationsCreateResponse, SlackApiConversationsInfoResponse, SlackApiConversationsMembersResponse, SlackApiUsersInfoResponse};
 use tokio_tungstenite::tungstenite::http;
 use tokio_tungstenite::tungstenite::http::request;
 use url::Url;
 use crate::lib::api::error::Error;
-use crate::lib::api::model::{ChannelPreferenceGet, ListAssignmentsResponse, OkResp, Preference, PreparePhotoResponse, SlackApiAppsProfileGetResponse, SlackAppProfile, SlackChannelPreference, UserInfoResponse};
+use crate::lib::api::model::{ChannelPreferenceGet, ListAssignmentsResponse, OkResp, Preference, PreparePhotoResponse, SlackApiAppsProfileGetResponse, SlackAppProfile, SlackChannelPreference, SlackFileUploadUrlResponse, UserInfoResponse};
+use crate::lib::api::TokenKind::Xoxc;
 
 #[derive(Clone, Debug)]
 pub struct APIClient {
@@ -292,4 +295,63 @@ impl APIClient {
 
         Ok(resp.bytes_stream())
     }
+
+    pub async fn get_upload_url(&self, filename: String, length: u64) -> Result<SlackFileUploadUrlResponse, Error> {
+        let form = self.get_base_form(Xoxc)
+            .text("filename", filename)
+            .text("length", length.to_string());
+        let req = self.reqwest_client.post(&format!("https://{}/api/files.getUploadURL", self.host)).multipart(form);
+        Ok(parse_req!(req, SlackFileUploadUrlResponse))
+    }
+
+    pub async fn upload_file<U: AsRef<Path>>(&self, file: U, channel_id: Option<SlackChannelId>, thread_ts: Option<SlackTs>) -> Result<SlackFileUploadUrlResponse, Error> {
+        let length: u64 = tokio::fs::metadata(file.as_ref()).await?.len();
+        let filename = file.as_ref().file_name().and_then(|n| n.to_str()).unwrap_or("upload.mp4").to_string();
+        let resp = self.get_upload_url(filename.clone(), length).await?;
+        let url = resp.upload_url;
+        let file_id = resp.file;
+        let form = Form::new().file("file", file).await?;
+        self.reqwest_client.post(url.0.to_string()).multipart(form).send().await?.error_for_status()?;
+        let mut form = self.get_base_form(Xoxc)
+            .text("files",
+                  serde_json::to_string(
+                      &json!(
+                          [
+                              {
+                                  "id": file_id,
+                                  "title": filename
+                              }
+                          ]
+                      )
+                  ).unwrap()
+            );
+        if let Some(channel_id) = channel_id {
+            form = form.text("channel_id", channel_id.0);
+            if let Some(thread_ts) = thread_ts {
+                form = form.text("thread_ts", thread_ts.0);
+            }
+        }
+        let req = self.reqwest_client.post(&format!("https://{}/api/files.completeUpload", self.host)).multipart(form);
+        parse_req!(req, OkResp);
+        Ok(
+            SlackFileUploadUrlResponse {
+                file: file_id,
+                upload_url: url,
+            }
+        )
+    }
+
+    pub async fn file_share(&self, file_id: SlackFileId, channel_id: SlackChannelId, thread_ts: Option<SlackTs>) -> Result<OkResp, Error> {
+        let mut form = self.get_base_form(Xoxc)
+            .text("files", file_id.0.to_string())
+            .text("channel", channel_id.0.to_string());
+
+        if let Some(thread_ts) = thread_ts {
+            form = form.text("thread_ts", thread_ts.0);
+        }
+
+        let req = self.reqwest_client.post(&format!("https://{}/api/files.share", self.host)).multipart(form);
+        Ok(parse_req!(req, OkResp))
+    }
+
 }

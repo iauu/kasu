@@ -1304,8 +1304,10 @@ dependencies = [
  "clap",
  "futures-core",
  "futures-util",
+ "libc",
  "minijinja",
  "nom",
+ "os_pipe",
  "paste",
  "rand 0.10.2",
  "realfft",
@@ -1315,6 +1317,7 @@ dependencies = [
  "serde_json",
  "slack-morphism",
  "sqlx",
+ "tempfile",
  "thiserror",
  "tiny-skia",
  "tokio",
@@ -1657,6 +1660,16 @@ dependencies = [
  "libc",
  "pkg-config",
  "vcpkg",
+]
+
+[[package]]
+name = "os_pipe"
+version = "1.2.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "54a351c59c9045dfd196da7bc84279dbe6d891c2fc0bb19b988de169dd60f1c9"
+dependencies = [
+ "libc",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

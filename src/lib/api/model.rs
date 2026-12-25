@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::fmt::Display;
 use serde::{Deserialize, Serialize};
-use slack_morphism::{SlackAppId, SlackChannelId, SlackChannelInfo, SlackIcon, SlackTeamId, SlackTs, SlackUserId, SlackUserProfile};
+use slack_morphism::{SlackAppId, SlackChannelId, SlackChannelInfo, SlackFileId, SlackFileUploadUrl, SlackIcon, SlackTeamId, SlackTs, SlackUserId, SlackUserProfile};
 use slack_morphism::blocks::SlackBlock;
 use sqlx::types::Json;
 use crate::lib::api::error::Error;
@@ -188,4 +188,10 @@ pub struct SlackAppFlags {
 #[derive(Deserialize, Debug, Clone)]
 pub struct SlackApiAppsProfileGetResponse {
     pub app_profile: SlackAppProfile
+}
+
+#[derive(Deserialize, Debug, Clone)]
+pub struct SlackFileUploadUrlResponse {
+    pub file: SlackFileId,
+    pub upload_url: SlackFileUploadUrl
 }

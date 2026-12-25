@@ -12,6 +12,8 @@ pub enum AppError {
     PipeMissing,
     #[error("Exceed size limit, currently at: {0}")]
     SizeLimit(usize),
+    #[error("FFmpeg failed: {0}")]
+    FfmpegFailed(String),
     #[error(transparent)]
     TaskError(#[from] JoinError)
 }

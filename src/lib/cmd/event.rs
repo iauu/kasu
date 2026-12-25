@@ -69,5 +69,13 @@ impl<Args> GetCmd for CmdParsedEvent<Args> {
     }
 }
 
+impl GetCmd for CmdEvent {
+    fn get_cmd(&self) -> String {
+        self.command.clone()
+    }
+}
+
+impl TransFromEventCmd for CmdEvent {}
+
 pub trait FromEventCmd: Send + Sync + FromEvent + GetCmd + 'static {}
 pub trait TransFromEventCmd: Send + Sync + TransformFromEvent + GetCmd + 'static {}

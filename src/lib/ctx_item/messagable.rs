@@ -14,6 +14,12 @@ pub struct Messageable {
     pub client: PartialClient
 }
 
+impl Messageable {
+    pub fn thread_send_ts(&self) -> SlackTs {
+        self.thread_ts.clone().or(Some(self.message_ts.clone())).unwrap()
+    }
+}
+
 impl<T> FromContext<T> for Messageable
 where T : StateTrait {
     fn from_ctx(ctx: &crate::lib::context::Context<T>) -> Option<Self> {

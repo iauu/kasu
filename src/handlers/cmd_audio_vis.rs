@@ -15,6 +15,7 @@ use crate::state::BotState;
 use crate::utils::generate_pcm::generate_pcm;
 use crate::utils::visualizer::fft::{FftAnalyzer, Smoother, SpectrumConfig};
 use crate::utils::visualizer::pcm;
+use crate::utils::visualizer::encode::VideoEncoder;
 use crate::utils::visualizer::render::{hsl_to_rgb, RenderStyle, Renderer};
 
 fn remove_small(vec: &mut Vec<f32>) {
@@ -91,7 +92,6 @@ pub(crate) async fn init_channel(
     user: Option<PartialUser>,
     State::State(state): State<BotState>,
     partial_client: PartialClient,
-    mgr_list: HasChannelManager
 ) -> Middleware<Option<String>, ReplyInThread, BotState> {
     let Some(files) = event.raw_event.files else {
         return Some("Require 1 file upload to visualize".to_string()).into()
@@ -102,25 +102,38 @@ pub(crate) async fn init_channel(
         return Some("Require only one audio file".to_string()).into()
     };
     let api = partial_client.read().await.api_client.clone();
+    let start = std::time::Instant::now();
+    tracing::info!("audio_vis: start file={}", file.id.0);
     let file_stream = api.slack_file_download(
-        (file.url_private_download.as_ref()).or(file.url_private.as_ref()).unwrap().to_string()
+        (file.url_private.as_ref()).or(file.url_private_download.as_ref()).unwrap().to_string()
     )
     .await.unwrap();
+    tracing::info!("audio_vis: download stream opened, generating pcm");
     let pcm = generate_pcm(file_stream).await.unwrap();
+    tracing::info!("audio_vis: pcm samples={}, decode_elapsed={:?}", pcm.len(), start.elapsed());
 
     let mono = pcm::downmix_to_mono(&pcm);
 
+    let fps = 30usize;
+    let style = RenderStyle::default();
+    let (width, height) = (style.width, style.height);
+    let mut encoder = VideoEncoder::spawn(width, height, fps, pcm).await.unwrap();
+    tracing::info!("audio_vis: encoder spawned");
+
     let mut analyzer = FftAnalyzer::new(SpectrumConfig::default()).unwrap();
     let mut smoother = Smoother::new(analyzer.bins());
-
-    let fps = 60usize;
     let mut windows = pcm::WindowIter::new(&mono, analyzer.fft_size(), pcm::hop_for_fps(fps));
     let mut rotation = 0.0f32;
     let rot_step = 0.05 / fps as f32;
-    let mut renderer = Renderer::new(RenderStyle::default()).unwrap();
+    let mut renderer = Renderer::new(style).unwrap();
     let mut last = vec![0.0f32; analyzer.bins()];
 
+    let mut frame_count = 0usize;
+    let mut render_time = std::time::Duration::ZERO;
+    let mut push_time = std::time::Duration::ZERO;
     while let Some(window) = windows.next_window() {
+        frame_count += 1;
+        let frame_start = std::time::Instant::now();
         let raw = analyzer.analyze(window).unwrap();
         let smoothed = smoother.apply(raw, 0.8).unwrap();
         let delta: f32 = smoothed.iter().zip(&last).map(|(a, b)| (a - b).abs()).sum();
@@ -134,8 +147,22 @@ pub(crate) async fn init_channel(
 
         let hue = (delta * 60.0) % 360.0;
         renderer.push_frame(&frame_points, hsl_to_rgb(hue, 1.0, 0.5));
+        render_time += frame_start.elapsed();
+        let push_start = std::time::Instant::now();
+        encoder.push_frame(renderer.frame_data()).await.unwrap();
+        push_time += push_start.elapsed();
     }
-    let _ = renderer.frame_data();
+    tracing::info!("audio_vis: rendered {frame_count} frames, total_elapsed={:?}, render_elapsed={:?}, push_elapsed={:?}, finishing encode", start.elapsed(), render_time, push_time);
+    let finish_start = std::time::Instant::now();
+    let video = encoder.finish().await.unwrap();
+    tracing::info!("audio_vis: encoded {} bytes, finish_elapsed={:?}, uploading", video.len(), finish_start.elapsed());
+    let path: &std::path::Path = video.as_ref();
+    let thread_ts = messageable.thread_ts.clone().or(Some(messageable.message_ts.clone()));
+    let upload_start = std::time::Instant::now();
+    let uploaded = api.upload_file(path, Some(messageable.channel_id.clone()), thread_ts).await.unwrap();
+    tracing::info!("audio_vis: uploaded file {}, upload_elapsed={:?}, total_elapsed={:?}", uploaded.file.0, upload_start.elapsed(), start.elapsed());
 
-    None.into()
+    api.file_share(uploaded.file.clone(), messageable.channel_id.clone(), Some(messageable.thread_send_ts())).await.unwrap();
+
+    Some(format!("Rendered video ({} bytes), file {}", video.len(), uploaded.file.0)).into()
 }

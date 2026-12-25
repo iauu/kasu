@@ -5,7 +5,7 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::process::{ChildStderr, Command};
 use crate::lib::api::error::Error;
 
-async fn clear_stderr(mut stderr: ChildStderr) -> String {
+pub(crate) async fn clear_stderr(mut stderr: ChildStderr) -> String {
     const MAX: usize = 8 * 1024;
     let mut captured = Vec::new();
     let mut buf = [0u8; 4096];
@@ -40,8 +40,9 @@ pub async fn generate_pcm<T: futures_core::Stream<Item = Result<bytes::Bytes, re
     let mut stdout = dec.stdout.take().ok_or(AppError::PipeMissing)?;
     let dec_stderr = dec.stderr.take().unwrap();
 
+    tracing::info!("generate_pcm: ffmpeg spawned");
     let err_task = tokio::spawn(clear_stderr(dec_stderr));
-    let max_pcm = 50 * 1024 * 1024;
+    let max_pcm = 256 * 1024 * 1024;
     let read_pcm = tokio::spawn(async move {
         let mut pcm: Vec<f32> = Vec::with_capacity(512 * 1024);
         let mut buf = [0u8; 64 * 1024];
@@ -65,17 +66,35 @@ pub async fn generate_pcm<T: futures_core::Stream<Item = Result<bytes::Bytes, re
         Ok::<Vec<f32>, AppError>(pcm)
     });
 
+    let mut chunks = 0usize;
+    let mut in_bytes = 0usize;
     while let Some(chunk) = stream.next().await {
         let chunk: Result<bytes::Bytes, Error> = chunk.map_err(Error::from);
-        stdin.write_all(&chunk?).await?;
+        let chunk = chunk?;
+        chunks += 1;
+        in_bytes += chunk.len();
+        if chunks == 1 {
+            tracing::info!("generate_pcm: first chunk {} bytes", chunk.len());
+        } else if in_bytes / (1024 * 1024) != (in_bytes - chunk.len()) / (1024 * 1024) {
+            tracing::info!("generate_pcm: received {} KiB in {} chunks", in_bytes / 1024, chunks);
+        }
+        stdin.write_all(&chunk).await?;
     }
+    tracing::info!("generate_pcm: input EOF ({} bytes, {} chunks)", in_bytes, chunks);
 
-    stdin.shutdown().await;
+    let _ = stdin.shutdown().await;
+    drop(stdin);
+    tracing::info!("generate_pcm: waiting for pcm reader");
 
     let pcm = read_pcm.await??;
+    tracing::info!("generate_pcm: decoded {} samples", pcm.len());
 
-    if !dec.wait().await?.success() {
-        tracing::warn!("ffmpeg exited with status {}:\n {}", dec.wait().await?, err_task.await?);
+    let status = dec.wait().await?;
+    if !status.success() {
+        let stderr = err_task.await.unwrap_or_default();
+        tracing::warn!("ffmpeg exited with status {status}:\n {stderr}");
+    } else {
+        tracing::info!("generate_pcm: ffmpeg exit ok");
     }
 
     Ok(pcm)

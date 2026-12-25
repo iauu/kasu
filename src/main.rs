@@ -115,6 +115,8 @@ async fn main() {
     spawn_handler(&client.read().await.event_dispatcher, ("k!set", handlers::cmd_set::set_perm));
     spawn_handler(&client.read().await.event_dispatcher, ("k!template", handlers::cmd_template::set_template));
     spawn_handler(&client.read().await.event_dispatcher, ("k!end", handlers::cmd_end::end_kasu_welcome));
+    #[cfg(feature = "audio_vis")]
+    spawn_handler(&client.read().await.event_dispatcher, ("k!vis", handlers::cmd_audio_vis::init_channel));
 
     cfg_if! {
         if #[cfg(feature = "photo")] {
