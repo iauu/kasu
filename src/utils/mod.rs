@@ -1,6 +1,6 @@
 
 #[cfg(feature = "audio_vis")]
-mod generate_pcm;
+pub mod generate_pcm;
 #[cfg(feature = "audio_vis")]
 pub mod visualizer;
 

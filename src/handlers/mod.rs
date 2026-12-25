@@ -9,7 +9,9 @@ pub(crate) mod slash_cmd_event;
 pub(crate) mod cmd_set;
 pub(crate) mod cmd_template;
 pub(crate) mod cmd_end;
-mod cmd_audio_vis;
+
+#[cfg(feature = "audio_vis")]
+pub(crate) mod cmd_audio_vis;
 
 /// Log the event and ignore failure. Error store in `e` and result store in `res`
 #[macro_export]
