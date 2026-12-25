@@ -1,6 +1,8 @@
 
 #[cfg(feature = "audio_vis")]
 mod generate_pcm;
+#[cfg(feature = "audio_vis")]
+pub mod visualizer;
 
 use std::collections::HashMap;
 use minijinja::syntax::SyntaxConfig;
