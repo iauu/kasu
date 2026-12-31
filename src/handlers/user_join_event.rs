@@ -117,7 +117,7 @@ pub(crate) async fn channel_join(
 
         join_allowed = match join_flag {
             0 => true,
-            1 => user_info.flags.is_bot.unwrap_or(true),
+            1 => !user_info.flags.is_bot.unwrap_or(true),
             2 => (&event.inviter).as_ref().map(|x| accepted.contains(&x.0)).unwrap_or(false),
             3 => (&event.inviter).as_ref().map(|x| channel_managers.contains(x)).unwrap_or(false),
             _ => unreachable!()
@@ -125,7 +125,7 @@ pub(crate) async fn channel_join(
 
         post_allowed = match post_flag {
             0 => true,
-            1 => user_info.flags.is_bot.unwrap_or(true),
+            1 => !user_info.flags.is_bot.unwrap_or(true),
             2 => (&event.inviter).as_ref().map(|x| accepted.contains(&x.0)).unwrap_or(false),
             3 => (&event.inviter).as_ref().map(|x| channel_managers.contains(x)).unwrap_or(false),
             _ => unreachable!()
