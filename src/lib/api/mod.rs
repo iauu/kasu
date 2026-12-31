@@ -16,7 +16,7 @@ use tokio_tungstenite::tungstenite::http;
 use tokio_tungstenite::tungstenite::http::request;
 use url::Url;
 use crate::lib::api::error::Error;
-use crate::lib::api::model::{ChannelPreferenceGet, ListAssignmentsResponse, OkResp, Preference, PreparePhotoResponse, SlackApiAppsProfileGetResponse, SlackAppProfile, SlackChannelPreference, SlackFileUploadUrlResponse, UserInfoResponse};
+use crate::lib::api::model::{ChannelPermission, ChannelPreferenceGet, ListAssignmentsResponse, OkResp, Preference, PreparePhotoResponse, SlackApiAppsProfileGetResponse, SlackAppProfile, SlackChannelPreference, SlackFileUploadUrlResponse, UserInfoResponse};
 use crate::lib::api::TokenKind::Xoxc;
 
 #[derive(Clone, Debug)]
@@ -128,13 +128,17 @@ impl APIClient {
         parse_req!(req, OkResp).as_result()
     }
 
-    pub async fn get_channel_permission(&self, channel: SlackChannelId, pref: SlackChannelPreference) -> Result<serde_json::Value, Error> {
+    pub async fn get_channel_permission(&self, channel: SlackChannelId, pref: SlackChannelPreference) -> Result<Option<ChannelPermission>, Error> {
         let form = self.get_base_form(TokenKind::Xoxc)
             .text("channel_id", channel.0)
             .text("prefs", pref.to_string());
         let req = self.reqwest_client.post(&format!("https://{}/api/channels.prefs.get", self.host)).multipart(form);
 
-        Ok(parse_req!(req, ChannelPreferenceGet).pref_value)
+        let value = parse_req!(req, ChannelPreferenceGet).pref_value;
+        if value.is_null() || value.as_object().is_some_and(|obj| obj.is_empty()) {
+            return Ok(None);
+        }
+        Ok(Some(serde_json::from_value(value)?))
     }
 
     fn get_base_form(&self, token_kind: TokenKind) -> reqwest::multipart::Form {

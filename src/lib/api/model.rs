@@ -112,7 +112,14 @@ impl Display for SlackChannelPreference {
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct ChannelPreferenceGet {
+    #[serde(default)]
     pub pref_value: serde_json::Value
+}
+
+#[derive(Deserialize, Debug, Clone)]
+pub struct ChannelPermission {
+    #[serde(default)]
+    pub user: Vec<SlackUserId>
 }
 
 #[derive(Clone, Debug, Deserialize)]

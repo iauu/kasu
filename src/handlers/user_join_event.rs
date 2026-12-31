@@ -3,6 +3,7 @@ use slack_morphism::{SlackChannelId, SlackUserId};
 use sqlx::{Error, Row};
 use tracing::instrument;
 use crate::lib::api::{ChannelRestriction, MessageData, SendRestriction};
+use crate::lib::api::model::SlackChannelPreference;
 use crate::lib::client::PartialClient;
 use crate::lib::cmd::event::CmdParsedEvent;
 use crate::lib::context::State;
@@ -40,7 +41,12 @@ pub(crate) async fn channel_join(
         .bind(channel.channel_id.0.clone())
         .fetch_all(&pool);
 
-    let (has_enrolled, channel_managers, accepted, user_info, channel_info) = tokio::join!(has_enrolled_task, channel_managers_task, accepted_task, user_info_task, channel_info_task);
+    let channel_restriction = client.api_client.get_channel_permission(channel.channel_id.clone(), SlackChannelPreference::Post);
+
+    let (
+        has_enrolled, channel_managers,
+        accepted, user_info, channel_info, rest_task
+    ) = tokio::join!(has_enrolled_task, channel_managers_task, accepted_task, user_info_task, channel_info_task, channel_restriction);
     drop(client);
     let config_row = match has_enrolled {
         Ok(row) => row,
@@ -61,11 +67,13 @@ pub(crate) async fn channel_join(
     let accepted = accepted.unwrap();
     let channel_info = channel_info.unwrap();
     let user_info = user_info.unwrap();
+    let restriction = rest_task.ok().flatten().map(|permission| permission.user);
 
     let mut join_flag = (config & 0b11) as u8;
     let mut post_flag = ((config >> 2) & 0b11) as u8;
     let extend_flag = ((config >> 1) & 0b1) as u8;
 
+    let ori_post_flag = post_flag;
 
     if post_flag < join_flag {
         post_flag = join_flag;
@@ -150,23 +158,25 @@ pub(crate) async fn channel_join(
         let (accepted, users) = tokio::join!(accepted_task, users_task);
         drop(client);
 
-        let accepted: Vec<SlackUserId> = accepted
-            .unwrap()
-            .into_iter()
-            .map(|row| row.get::<String, _>("user_id"))
-            .map(|user_id| SlackUserId(user_id))
-            .collect();
-        let intersection: Vec<SlackUserId> = users
-            .unwrap()
-            .into_iter()
-            .filter(|x| accepted.contains(x))
-            .collect();
+        if !(ori_post_flag == 0 && restriction.is_none()) {
+            let accepted: Vec<SlackUserId> = accepted
+                .unwrap()
+                .into_iter()
+                .map(|row| row.get::<String, _>("user_id"))
+                .map(|user_id| SlackUserId(user_id))
+                .collect();
+            let intersection: Vec<SlackUserId> = users
+                .unwrap()
+                .into_iter()
+                .filter(|x| accepted.contains(x))
+                .collect();
 
-        let _ = partial_client.read().await.api_client.update_channel_permission(channel.channel_id.clone(), ChannelRestriction {
-            restriction: SendRestriction::CertainUser { user: intersection, allow_thread: extend_flag == 0 },
-            allow_channel_ping: true,
-            allow_here_ping: true,
-        }).await;
+            let _ = partial_client.read().await.api_client.update_channel_permission(channel.channel_id.clone(), ChannelRestriction {
+                restriction: SendRestriction::CertainUser { user: intersection, allow_thread: extend_flag == 0 },
+                allow_channel_ping: true,
+                allow_here_ping: true,
+            }).await;
+        }
     }
     if !join_allowed {
         let _ = partial_client.read().await.api_client.remove_user(channel.channel_id.clone(), user.user_id).await;
